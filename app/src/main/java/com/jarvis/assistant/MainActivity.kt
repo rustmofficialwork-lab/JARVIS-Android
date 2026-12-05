@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         root.addView(chooseModelButton, LinearLayout.LayoutParams(-1, 52))
         downloadModelButton = Button(this).apply {
-            text = "DOWNLOAD QWEN 3.5 2B • 1.31 GB"
+            text = "DOWNLOAD QWEN 3.5 2B • 1.27 GB"
             setOnClickListener { startModelDownload() }
         }
         root.addView(downloadModelButton, LinearLayout.LayoutParams(-1, 50))
@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 status.text = "VERIFYING DOWNLOADED MODEL..."
                 val valid = withContext(Dispatchers.IO) {
                     file.exists() && file.length() > 1_000_000_000L &&
+                        hasGgufHeader(file) &&
                         sha256(file).equals(modelSha256, ignoreCase = true)
                 }
                 if (!valid) {
@@ -288,6 +289,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 addLine("JARVIS", e.message ?: "Model download verification failed.")
             }
         }
+    }
+
+    private fun hasGgufHeader(file: File): Boolean {
+        return runCatching {
+            file.inputStream().buffered().use { input ->
+                val header = ByteArray(4)
+                input.read(header) == 4 && header.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+            }
+        }.getOrDefault(false)
     }
 
     private fun sha256(file: File): String {
@@ -317,6 +327,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         temporary.outputStream().buffered().use { output -> source.copyTo(output) }
                     }
                     require(temporary.length() > 100_000_000L) { "Selected file is too small to be a 2B GGUF model" }
+                    require(hasGgufHeader(temporary)) { "Selected file is not a valid GGUF model (missing GGUF header)" }
                     if (target.exists()) target.delete()
                     check(temporary.renameTo(target)) { "Could not move model into app storage" }
                     target
@@ -514,7 +525,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "JARVIS ko bolkar command dein")
         }
