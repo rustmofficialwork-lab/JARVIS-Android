@@ -211,14 +211,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun isDownloadRunning(): Boolean =
-        downloadStatus() == DownloadManager.STATUS_RUNNING ||
-            downloadStatus() == DownloadManager.STATUS_PENDING
+    private fun isDownloadRunning(): Boolean {
+        val state = downloadStatus()
+        return state == DownloadManager.STATUS_RUNNING || state == DownloadManager.STATUS_PENDING
+    }
 
     private fun isDownloadSuccessful(): Boolean =
         downloadStatus() == DownloadManager.STATUS_SUCCESSFUL
 
     private fun startModelDownload() {
+        if (isDownloadSuccessful()) {
+            verifyAndLoadDownloadedModel()
+            return
+        }
         if (findSavedModel()?.length()?.let { it > 1_000_000_000L } == true) {
             addLine("JARVIS", "Qwen model pehle se download hai. Engine initialize hone ke baad load ho jayega.")
             return
