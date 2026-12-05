@@ -212,6 +212,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
         addLine("YOU", message)
         input.text.clear()
+        val actionResult = PhoneActionRouter(this).execute(message)
+        if (actionResult != null) {
+            addLine("JARVIS", actionResult)
+            speak(actionResult)
+            return
+        }
         scope.launch {
             val answer = StringBuilder()
             try {
