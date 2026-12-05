@@ -23,4 +23,5 @@ dependencies {
     implementation(project(":llama"))
     implementation("androidx.activity:activity-ktx:1.12.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jsoup:jsoup:1.18.3")
 }
