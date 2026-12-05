@@ -15,6 +15,8 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.text.method.LinkMovementMethod
+import android.text.util.Linkify
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -475,7 +477,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     return@launch
                 }
                 val sourceText = results.mapIndexed { index, item ->
-                    "[${index + 1}] ${item.title}\n${item.snippet}\nURL: ${item.url}"
+                    "[${index + 1}] ${item.title}\n${item.snippet}\nPage: ${item.pageText}\nURL: ${item.url}"
                 }.joinToString("\n\n")
                 if (!modelReady) {
                     val display = results.mapIndexed { index, item ->
@@ -541,6 +543,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             textSize = 15f
             setTextColor(if (who == "JARVIS") cyan else Color.WHITE)
             setPadding(12, 12, 12, 12)
+            autoLinkMask = Linkify.WEB_URLS
+            linksClickable = true
+            movementMethod = LinkMovementMethod.getInstance()
         }
         transcript.addView(line, ViewGroup.LayoutParams(-1, -2))
     }
