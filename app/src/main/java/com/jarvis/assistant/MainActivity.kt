@@ -407,10 +407,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun sendMessage() {
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
-        if (!modelReady) {
-            addLine("JARVIS", "Pehle SELECT QWEN GGUF MODEL se apni Qwen 3.5 2B GGUF file select karein.")
-            return
-        }
         addLine("YOU", message)
         input.text.clear()
         if (isClearMemoryCommand(message)) {
@@ -424,6 +420,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (actionResult != null) {
             addLine("JARVIS", actionResult)
             speak(actionResult)
+            return
+        }
+        if (isWebSearchCommand(message)) {
+            performWebSearch(message)
+            return
+        }
+        if (!modelReady) {
+            addLine("JARVIS", "Pehle Qwen 3.5 2B model download ya select karein. Web search aur app-opening commands model ke bina bhi chal sakte hain.")
             return
         }
         scope.launch {
@@ -442,6 +446,61 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             } catch (e: Exception) {
                 status.text = "INFERENCE ERROR"
                 addLine("JARVIS", "Inference error: ${e.message ?: "unknown error"}")
+            }
+        }
+    }
+
+    private fun isWebSearchCommand(message: String): Boolean {
+        val value = message.lowercase(Locale.ROOT)
+        return listOf("web search", "search the web", "search web", "internet par search",
+            "online search", "google par search", "web par dhundo", "internet par dhundo",
+            "search karo").any { value.contains(it) }
+    }
+
+    private fun extractSearchQuery(message: String): String {
+        return message.replace(Regex("(?i)^\\s*(jarvis[, ]*)?(please\\s+)?"), "")
+            .replace(Regex("(?i)^(web search|search the web|search web|online search|internet par search|google par search|web par dhundo|internet par dhundo|search karo)\\s*(for|about|ke baare mein)?\\s*"), "")
+            .trim().ifBlank { message.trim() }
+    }
+
+    private fun performWebSearch(message: String) {
+        val query = extractSearchQuery(message)
+        status.text = "SEARCHING THE WEB..."
+        scope.launch {
+            try {
+                val results = WebSearchClient().search(query)
+                if (results.isEmpty()) {
+                    status.text = "WEB SEARCH: NO RESULTS"
+                    addLine("JARVIS", "Search results nahi mile. Query ko thoda specific karke dobara try karein.")
+                    return@launch
+                }
+                val sourceText = results.mapIndexed { index, item ->
+                    "[${index + 1}] ${item.title}\n${item.snippet}\nURL: ${item.url}"
+                }.joinToString("\n\n")
+                if (!modelReady) {
+                    val display = results.mapIndexed { index, item ->
+                        "${index + 1}. ${item.title}\n${item.snippet}\n${item.url}"
+                    }.joinToString("\n\n")
+                    addLine("JARVIS • WEB RESULTS", display)
+                    status.text = "WEB SEARCH COMPLETE • MODEL NOT LOADED"
+                    return@launch
+                }
+                val answer = StringBuilder()
+                val prompt = "Answer the user's request using the web search evidence below. Prioritize evidence over prior knowledge. If sources disagree or evidence is insufficient, say so. Do not invent facts. Cite sources inline as [1], [2], etc.\n\nUser request: $query\n\nWeb search evidence:\n$sourceText"
+                val localEngine = engine ?: error("Engine unavailable")
+                localEngine.sendUserPrompt(prompt, 448).collect { token ->
+                    answer.append(token)
+                    status.text = "READING WEB RESULTS..."
+                }
+                val reply = answer.toString().trim().ifEmpty { "Search results mil gaye, lekin model answer generate nahi kar paya." }
+                val citations = results.mapIndexed { index, item -> "[${index + 1}] ${item.title} — ${item.url}" }.joinToString("\n")
+                addLine("JARVIS", "$reply\n\nSources:\n$citations")
+                saveConversationTurn(message, reply)
+                speak(reply)
+                status.text = "WEB SEARCH ANSWER READY"
+            } catch (e: Exception) {
+                status.text = "WEB SEARCH FAILED"
+                addLine("JARVIS", "Web search nahi ho payi: ${e.message ?: "network ya search service error"}")
             }
         }
     }
