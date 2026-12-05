@@ -1,6 +1,11 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 import java.util.Locale
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
@@ -35,12 +41,25 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var input: EditText
     private lateinit var status: TextView
     private lateinit var chooseModelButton: Button
+    private lateinit var downloadModelButton: Button
     private var tts: TextToSpeech? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var engine: InferenceEngine? = null
     private var modelReady = false
     private val cyan = Color.rgb(0, 229, 255)
     private val background = Color.rgb(2, 11, 20)
+    private val modelFileName = "Qwen3.5-2B-Q4_K_M.gguf"
+    private val modelSha256 = "9a3d0aa6c920f096441139b6a254542da855223fdad06855ea00c6c087fd713d"
+    private val modelUrl = "https://huggingface.co/gguf/Qwen3.5-2B-GGUF/resolve/main/qwen3.5-2b-Q4_K_M.gguf"
+    private var activeDownloadId = -1L
+    private var receiverRegistered = false
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (completedId == activeDownloadId) verifyAndLoadDownloadedModel()
+        }
+    }
 
     private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importAndLoadModel(uri)
@@ -52,6 +71,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = background
         tts = TextToSpeech(this, this)
         buildUi()
+        registerDownloadReceiver()
         initializeEngine()
     }
 
@@ -83,6 +103,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             setOnClickListener { modelPicker.launch(arrayOf("application/octet-stream", "application/*", "*/*")) }
         }
         root.addView(chooseModelButton, LinearLayout.LayoutParams(-1, 52))
+        downloadModelButton = Button(this).apply {
+            text = "DOWNLOAD QWEN 3.5 2B • 1.31 GB"
+            setOnClickListener { startModelDownload() }
+        }
+        root.addView(downloadModelButton, LinearLayout.LayoutParams(-1, 50))
         val scroll = ScrollView(this)
         transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -132,8 +157,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     else -> {
                         status.text = "LLAMA.CPP ENGINE READY • MODEL NOT LOADED"
                         chooseModelButton.isEnabled = true
-                        val saved = File(filesDir, "models/Qwen3.5-2B-Q4_K_M.gguf")
-                        if (saved.exists() && saved.length() > 100_000_000L) loadModel(saved)
+                        val saved = findSavedModel()
+                        if (saved != null && saved.length() > 100_000_000L) loadModel(saved)
                     }
                 }
             } catch (e: UnsatisfiedLinkError) {
@@ -144,6 +169,98 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 addLine("JARVIS", "Local engine initialize nahi hua: ${e.message ?: "unknown error"}")
             }
         }
+    }
+
+    private fun registerDownloadReceiver() {
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(downloadReceiver, filter)
+        }
+        receiverRegistered = true
+    }
+
+    private fun modelDownloadFile(): File {
+        val directory = requireNotNull(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)) {
+            "App download storage is unavailable"
+        }
+        return File(directory, modelFileName)
+    }
+
+    private fun findSavedModel(): File? {
+        val internal = File(filesDir, "models/$modelFileName")
+        if (internal.exists() && internal.length() > 100_000_000L) return internal
+        val downloaded = runCatching { modelDownloadFile() }.getOrNull()
+        return downloaded?.takeIf { it.exists() && it.length() > 100_000_000L }
+    }
+
+    private fun startModelDownload() {
+        if (findSavedModel()?.length()?.let { it > 1_000_000_000L } == true) {
+            addLine("JARVIS", "Qwen model pehle se download hai. Engine initialize hone ke baad load ho jayega.")
+            return
+        }
+        try {
+            val destination = modelDownloadFile()
+            if (destination.exists()) destination.delete()
+            val request = DownloadManager.Request(Uri.parse(modelUrl))
+                .setTitle("JARVIS • Qwen 3.5 2B")
+                .setDescription("1.31 GB model download. Wi-Fi recommended.")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, modelFileName)
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            activeDownloadId = manager.enqueue(request)
+            downloadModelButton.isEnabled = false
+            status.text = "DOWNLOADING QWEN MODEL • CHECK NOTIFICATION"
+            addLine("JARVIS", "Qwen 3.5 2B download shuru ho gaya. File lagbhag 1.31 GB hai; Wi-Fi par download karna behtar hai.")
+        } catch (e: Exception) {
+            downloadModelButton.isEnabled = true
+            addLine("JARVIS", "Download start nahi hua: ${e.message ?: "unknown error"}")
+        }
+    }
+
+    private fun verifyAndLoadDownloadedModel() {
+        scope.launch {
+            try {
+                val file = modelDownloadFile()
+                status.text = "VERIFYING DOWNLOADED MODEL..."
+                val valid = withContext(Dispatchers.IO) {
+                    file.exists() && file.length() > 1_000_000_000L &&
+                        sha256(file).equals(modelSha256, ignoreCase = true)
+                }
+                if (!valid) {
+                    file.delete()
+                    error("Downloaded model checksum/size verification failed. File deleted.")
+                }
+                downloadModelButton.isEnabled = true
+                val localEngine = engine
+                if (localEngine == null || localEngine.state.value !is InferenceEngine.State.Initialized) {
+                    addLine("JARVIS", "Model download aur checksum verification complete. Engine ready hote hi model load hoga.")
+                    return@launch
+                }
+                loadModel(file)
+            } catch (e: Exception) {
+                downloadModelButton.isEnabled = true
+                status.text = "MODEL DOWNLOAD FAILED"
+                addLine("JARVIS", e.message ?: "Model download verification failed.")
+            }
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun importAndLoadModel(uri: Uri) {
@@ -291,6 +408,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(downloadReceiver) }
+            receiverRegistered = false
+        }
         tts?.stop()
         tts?.shutdown()
         scope.cancel()
