@@ -13,6 +13,7 @@ Native Android personal assistant. The selected local language model is **Qwen 3
 - The app restores a previously imported model on startup when it is present.
 - Model weights are not bundled in the APK or repository.
 - Basic native Android navigation commands can open installed apps and selected system settings pages.
+- Local conversation memory stores the most recent six exchanges on-device; the user can clear it with a supported clear-memory phrase.
 
 ## Load Qwen 3.5 2B
 
@@ -35,9 +36,9 @@ The model is stored in app-specific storage. Keep more than the model file size 
 
 ## Honest feature status
 
-Implemented in source, not yet device-verified: native llama.cpp module wiring, GGUF import, model download and checksum verification, model load, prompt generation, basic app launching, selected system-settings navigation, voice input, and TTS.
+Implemented in source, not yet device-verified: native llama.cpp module wiring, GGUF import, model download and checksum verification, model load, prompt generation, basic app launching, selected system-settings navigation, local conversation memory, voice input, and TTS.
 
-Not implemented yet: wake word, guaranteed offline speech recognition, persistent assistant memory, richer multi-step phone actions, and a polished always-on voice experience. Android speech recognition may use the device's external recognition service. Background microphone access is subject to Android foreground-service and permission rules. The app does not claim phone actions have run unless the action router actually opens the target.
+Not implemented yet: wake word, guaranteed offline speech recognition, richer multi-step phone actions, and a polished always-on voice experience. Conversation memory is stored locally in app preferences and is not synced to a server. Android speech recognition may use the device's external recognition service. Background microphone access is subject to Android foreground-service and permission rules. The app does not claim phone actions have run unless the action router actually opens the target.
 
 ## Upstream
 
