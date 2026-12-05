@@ -8,18 +8,22 @@ Native Android personal assistant. The selected local language model is **Qwen 3
 - Android speech-recognition input and Android TextToSpeech output.
 - Native llama.cpp Android inference module, adapted from the upstream Android binding.
 - Model picker imports a GGUF file into app-private storage and loads it into the local inference engine.
-- The app restores a previously imported Qwen GGUF file on startup when it is present.
+- Optional in-app Qwen 3.5 2B Q4_K_M download through Android DownloadManager; download is user-initiated and Wi-Fi is required by default.
+- Downloaded model is checked against a pinned SHA-256 before it is loaded.
+- The app restores a previously imported model on startup when it is present.
 - Model weights are not bundled in the APK or repository.
+- Basic native Android navigation commands can open installed apps and selected system settings pages.
 
 ## Load Qwen 3.5 2B
 
-1. Build and install the app from Android Studio.
-2. Tap SELECT QWEN GGUF MODEL.
-3. Select the Qwen 3.5 2B GGUF quantization file from device storage.
-4. Wait for the native engine to load it; first load can take time.
-5. Chat in Hindi, Hinglish, or English. Generation runs locally after the model is loaded.
+1. Build and install the app.
+2. Either tap DOWNLOAD QWEN 3.5 2B or tap SELECT QWEN GGUF MODEL to import a file you already have.
+3. The optional download is about 1.31 GB. Android shows progress in its download notification.
+4. Downloaded model integrity is checked before loading. Imported files are not checksum-verified.
+5. Wait for the native engine to load it; first load can take time.
+6. Chat in Hindi, Hinglish, or English. Text generation runs locally after the model is loaded.
 
-The selected file is copied to app-private storage. Keep at least the model file size plus additional free space and runtime memory available. The Q4_K_M file is about 1.31 GB; runtime RAM use is higher than the file size.
+The model is stored in app-specific storage. Keep more than the model file size free because temporary download storage and runtime memory are also required. Runtime RAM use is higher than the GGUF file size.
 
 ## Build requirements
 
@@ -31,9 +35,9 @@ The selected file is copied to app-private storage. Keep at least the model file
 
 ## Honest feature status
 
-Implemented in source, not yet device-verified: native llama.cpp module wiring, GGUF import, model load, prompt generation, voice input, and TTS.
+Implemented in source, not yet device-verified: native llama.cpp module wiring, GGUF import, model download and checksum verification, model load, prompt generation, basic app launching, selected system-settings navigation, voice input, and TTS.
 
-Not implemented yet: wake word, guaranteed offline speech recognition, app/setting control actions, persistent assistant memory, and an in-app model downloader. Android speech recognition may use the device's external recognition service. The app does not claim phone actions have run.
+Not implemented yet: wake word, guaranteed offline speech recognition, persistent assistant memory, richer multi-step phone actions, and a polished always-on voice experience. Android speech recognition may use the device's external recognition service. Background microphone access is subject to Android foreground-service and permission rules. The app does not claim phone actions have run unless the action router actually opens the target.
 
 ## Upstream
 
