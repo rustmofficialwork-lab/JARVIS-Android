@@ -51,8 +51,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private val cyan = Color.rgb(0, 229, 255)
     private val background = Color.rgb(2, 11, 20)
     private val modelFileName = "Qwen3.5-2B-Q4_K_M.gguf"
-    private val modelSha256 = "9a3d0aa6c920f096441139b6a254542da855223fdad06855ea00c6c087fd713d"
-    private val modelUrl = "https://huggingface.co/gguf/Qwen3.5-2B-GGUF/resolve/main/qwen3.5-2b-Q4_K_M.gguf"
+    private val modelSha256 = "0bfe35afc9f05b7fac3fa04925e051ac7939a42a8a17ea11afc99701bea826cc"
+    private val modelUrl = "https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf"
     private var activeDownloadId = -1L
     private var receiverRegistered = false
     private val downloadReceiver = object : BroadcastReceiver() {
@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             if (destination.exists()) destination.delete()
             val request = DownloadManager.Request(Uri.parse(modelUrl))
                 .setTitle("JARVIS • Qwen 3.5 2B")
-                .setDescription("1.31 GB model download. Wi-Fi recommended.")
+                .setDescription("1.27 GB model download. Wi-Fi recommended.")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(false)
                 .setAllowedOverRoaming(false)
@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             getSharedPreferences("jarvis_model", MODE_PRIVATE).edit().putLong("download_id", activeDownloadId).apply()
             downloadModelButton.isEnabled = false
             status.text = "DOWNLOADING QWEN MODEL • CHECK NOTIFICATION"
-            addLine("JARVIS", "Qwen 3.5 2B download shuru ho gaya. File lagbhag 1.31 GB hai; Wi-Fi par download karna behtar hai.")
+            addLine("JARVIS", "Qwen 3.5 2B download shuru ho gaya. File lagbhag 1.27 GB hai; Wi-Fi par download karna behtar hai.")
         } catch (e: Exception) {
             downloadModelButton.isEnabled = true
             addLine("JARVIS", "Download start nahi hua: ${e.message ?: "unknown error"}")
