@@ -116,13 +116,26 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             try {
                 val localEngine = withContext(Dispatchers.IO) { AiChat.getInferenceEngine(applicationContext) }
                 engine = localEngine
-                localEngine.state.first { it is InferenceEngine.State.Initialized || it is InferenceEngine.State.Error }
-                val current = localEngine.state.value
-                if (current is InferenceEngine.State.Error) throw current.exception
-                status.text = "LLAMA.CPP ENGINE READY • MODEL NOT LOADED"
-                chooseModelButton.isEnabled = true
-                val saved = File(filesDir, "models/Qwen3.5-2B-Q4_K_M.gguf")
-                if (saved.exists() && saved.length() > 100_000_000L) loadModel(saved)
+                localEngine.state.first {
+                    it is InferenceEngine.State.Initialized ||
+                    it is InferenceEngine.State.ModelReady ||
+                    it is InferenceEngine.State.Error
+                }
+                when (val current = localEngine.state.value) {
+                    is InferenceEngine.State.Error -> throw current.exception
+                    is InferenceEngine.State.ModelReady -> {
+                        modelReady = true
+                        status.text = "QWEN 3.5 2B READY • ON-DEVICE"
+                        chooseModelButton.text = "CHANGE MODEL"
+                        chooseModelButton.isEnabled = true
+                    }
+                    else -> {
+                        status.text = "LLAMA.CPP ENGINE READY • MODEL NOT LOADED"
+                        chooseModelButton.isEnabled = true
+                        val saved = File(filesDir, "models/Qwen3.5-2B-Q4_K_M.gguf")
+                        if (saved.exists() && saved.length() > 100_000_000L) loadModel(saved)
+                    }
+                }
             } catch (e: UnsatisfiedLinkError) {
                 status.text = "NATIVE ENGINE LOAD FAILED"
                 addLine("JARVIS", "Native library load nahi hui. Android Studio build/NDK setup check karein.")
@@ -162,10 +175,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private suspend fun loadModel(file: File) {
         status.text = "LOADING QWEN MODEL • FIRST LOAD MAY TAKE TIME"
+        chooseModelButton.isEnabled = false
+        modelReady = false
         addLine("JARVIS", "Model load ho raha hai. Is dauran app ko close na karein.")
         try {
             val localEngine = engine ?: error("Inference engine is not initialized")
-            withContext(Dispatchers.IO) { localEngine.loadModel(file.absolutePath) }
+            withContext(Dispatchers.IO) {
+                if (localEngine.state.value is InferenceEngine.State.ModelReady ||
+                    localEngine.state.value is InferenceEngine.State.Error) {
+                    localEngine.cleanUp()
+                }
+                localEngine.loadModel(file.absolutePath)
+            }
             withContext(Dispatchers.IO) {
                 localEngine.setSystemPrompt("You are JARVIS, a helpful Android personal assistant. Understand and reply naturally in the language used by the user: Hindi, Hinglish, or English. Be concise, accurate, and honest. Do not claim to perform phone actions unless an Android action tool has actually executed them.")
             }
