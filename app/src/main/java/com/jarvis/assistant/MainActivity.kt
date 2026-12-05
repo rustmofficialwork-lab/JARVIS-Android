@@ -71,7 +71,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = background
         tts = TextToSpeech(this, this)
         buildUi()
+        activeDownloadId = getSharedPreferences("jarvis_model", MODE_PRIVATE).getLong("download_id", -1L)
         registerDownloadReceiver()
+        if (isDownloadRunning()) downloadModelButton.isEnabled = false
         initializeEngine()
     }
 
@@ -158,7 +160,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         status.text = "LLAMA.CPP ENGINE READY • MODEL NOT LOADED"
                         chooseModelButton.isEnabled = true
                         val saved = findSavedModel()
-                        if (saved != null && saved.length() > 100_000_000L) loadModel(saved)
+                        if (saved != null && saved.length() > 100_000_000L) {
+                            loadModel(saved)
+                        } else if (isDownloadSuccessful()) {
+                            verifyAndLoadDownloadedModel()
+                        }
                     }
                 }
             } catch (e: UnsatisfiedLinkError) {
@@ -192,13 +198,33 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun findSavedModel(): File? {
         val internal = File(filesDir, "models/$modelFileName")
         if (internal.exists() && internal.length() > 100_000_000L) return internal
-        val downloaded = runCatching { modelDownloadFile() }.getOrNull()
-        return downloaded?.takeIf { it.exists() && it.length() > 100_000_000L }
+        return null
     }
+
+    private fun downloadStatus(): Int? {
+        if (activeDownloadId < 0L) return null
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query().setFilterById(activeDownloadId)) ?: return null
+        cursor.use {
+            if (!it.moveToFirst()) return null
+            return it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        }
+    }
+
+    private fun isDownloadRunning(): Boolean =
+        downloadStatus() == DownloadManager.STATUS_RUNNING ||
+            downloadStatus() == DownloadManager.STATUS_PENDING
+
+    private fun isDownloadSuccessful(): Boolean =
+        downloadStatus() == DownloadManager.STATUS_SUCCESSFUL
 
     private fun startModelDownload() {
         if (findSavedModel()?.length()?.let { it > 1_000_000_000L } == true) {
             addLine("JARVIS", "Qwen model pehle se download hai. Engine initialize hone ke baad load ho jayega.")
+            return
+        }
+        if (isDownloadRunning()) {
+            addLine("JARVIS", "Model download pehle se chal raha hai. Notification mein progress dekhein.")
             return
         }
         try {
@@ -213,6 +239,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, modelFileName)
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
             activeDownloadId = manager.enqueue(request)
+            getSharedPreferences("jarvis_model", MODE_PRIVATE).edit().putLong("download_id", activeDownloadId).apply()
             downloadModelButton.isEnabled = false
             status.text = "DOWNLOADING QWEN MODEL • CHECK NOTIFICATION"
             addLine("JARVIS", "Qwen 3.5 2B download shuru ho gaya. File lagbhag 1.31 GB hai; Wi-Fi par download karna behtar hai.")
