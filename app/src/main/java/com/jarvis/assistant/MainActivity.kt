@@ -220,6 +220,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         downloadStatus() == DownloadManager.STATUS_SUCCESSFUL
 
     private fun startModelDownload() {
+        if (modelReady) {
+            addLine("JARVIS", "Qwen model already loaded hai.")
+            return
+        }
         if (isDownloadSuccessful()) {
             verifyAndLoadDownloadedModel()
             return
@@ -239,7 +243,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 .setTitle("JARVIS • Qwen 3.5 2B")
                 .setDescription("1.31 GB model download. Wi-Fi recommended.")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
+                .setAllowedOverMetered(false)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, modelFileName)
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
