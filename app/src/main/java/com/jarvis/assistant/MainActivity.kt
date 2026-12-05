@@ -1,7 +1,7 @@
 package com.jarvis.assistant
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var status: TextView
