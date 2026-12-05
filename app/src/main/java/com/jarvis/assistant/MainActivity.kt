@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 24, 20, 16)
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val header = TextView(this).apply {
             text = "J.A.R.V.I.S"
