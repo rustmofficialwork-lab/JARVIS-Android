@@ -1,4 +1,5 @@
 name: Android Build
+# CI build validation for every main-branch update.
 on:
   push:
     branches: [main]
