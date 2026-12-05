@@ -1,34 +1,40 @@
 # JARVIS Android
 
-A native Android personal-assistant project. The selected language model is **Qwen 3.5 2B** (GGUF), planned as an optional on-device model download.
+Native Android personal assistant. The selected local language model is **Qwen 3.5 2B GGUF**.
 
-## Project status
+## Current implementation
 
-This repository currently contains the first Android application scaffold:
-- Dark JARVIS-style interface
-- Text input and chat transcript
-- Android speech-recognition intent for voice input (uses the device's available recognition service; it is not offline-guaranteed)
-- Android TextToSpeech output (Hindi preferred, with device fallback)
+- Native Android app UI with text chat.
+- Android speech-recognition input and Android TextToSpeech output.
+- Native llama.cpp Android inference module, adapted from the upstream Android binding.
+- Model picker imports a GGUF file into app-private storage and loads it into the local inference engine.
+- The app restores a previously imported Qwen GGUF file on startup when it is present.
+- Model weights are not bundled in the APK or repository.
 
-**Not implemented yet:** Qwen inference, wake word, reliable offline speech recognition, persistent memory, and native phone-action execution. The current reply is a clearly marked local placeholder, not an AI answer. These features will be added and tested in separate steps.
+## Load Qwen 3.5 2B
 
-## Open in Android Studio
+1. Build and install the app from Android Studio.
+2. Tap SELECT QWEN GGUF MODEL.
+3. Select the Qwen 3.5 2B GGUF quantization file from device storage.
+4. Wait for the native engine to load it; first load can take time.
+5. Chat in Hindi, Hinglish, or English. Generation runs locally after the model is loaded.
 
-1. Clone or download this repository.
-2. Open the repository root in Android Studio.
-3. Allow Gradle sync to complete (JDK 17, Android SDK 36).
-4. Run the `app` configuration on an Android device or emulator.
+The selected file is copied to app-private storage. Keep at least the model file size plus additional free space and runtime memory available. The Q4_K_M file is about 1.31 GB; runtime RAM use is higher than the file size.
 
-## Model direction
+## Build requirements
 
-- Chosen model: Qwen 3.5 2B.
-- Intended format: GGUF, loaded on-device through a native inference runtime in a later milestone.
-- Model weights are **not** committed to this repository; they are large and should be downloaded by the app when the model manager is implemented.
+- Android Studio with Android SDK 36
+- JDK 17
+- Android NDK 29.0.13113456
+- CMake 3.31.6
+- Internet connection for the first Gradle/CMake build, because CMake FetchContent retrieves llama.cpp (tag b12005).
 
-## Safety and permissions
+## Honest feature status
 
-The app requests microphone permission only when voice input is used. Phone actions will be implemented through Android-supported APIs and explicit user confirmation for sensitive operations.
+Implemented in source, not yet device-verified: native llama.cpp module wiring, GGUF import, model load, prompt generation, voice input, and TTS.
 
-## Build configuration
+Not implemented yet: wake word, guaranteed offline speech recognition, app/setting control actions, persistent assistant memory, and an in-app model downloader. Android speech recognition may use the device's external recognition service. The app does not claim phone actions have run.
 
-The project uses Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Gradle 8.13, and Java 17.
+## Upstream
+
+Inference engine source is adapted from the official ggml-org/llama.cpp Android example. llama.cpp is fetched from tag b12005 during native build.
